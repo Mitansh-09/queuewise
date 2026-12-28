@@ -29,8 +29,6 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-    env:
-      QUEUEWISE_TEST_DATABASE_URL: postgresql://postgres:queuewise-ci@127.0.0.1:${{ job.services.postgres.ports[5432] }}/queuewise_test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,10 +37,14 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
-      - name: Apply migrations to the temporary database
+      - name: Apply migrations and test concurrent token allocation
+        env:
+          QUEUEWISE_TEST_DATABASE_URL: postgresql://postgres:queuewise-ci@127.0.0.1:${{ job.services.postgres.ports[5432] }}/queuewise_test
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq postgresql-client
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
           psql --no-psqlrc --set=ON_ERROR_STOP=1 "$QUEUEWISE_TEST_DATABASE_URL" <<'SQL'
           CREATE ROLE anon;
           CREATE ROLE authenticated;
@@ -58,5 +60,4 @@ jobs:
           for migration in supabase/migrations/*.sql; do
             psql --no-psqlrc --set=ON_ERROR_STOP=1 "$QUEUEWISE_TEST_DATABASE_URL" --file "$migration"
           done
-      - name: Test simultaneous online and walk-in bookings
-        run: node --test tests/token-allocation.test.mjs
+          node --test tests/token-allocation.test.mjs
