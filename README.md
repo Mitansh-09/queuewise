@@ -2,9 +2,15 @@
 
 QueueWise is an appointment and walk-in queue manager for local service businesses. Customers can reserve a token and follow their place in line while teams manage bookings and walk-ins in one shared queue.
 
-Demo Video: https://drive.google.com/drive/folders/1eIcJpSozTgCMrQA-A-sks5p-YOIy99k4?usp=drive_link
+## 60-second walkthrough
 
-Live URL: https://queuewise-xi.vercel.app/
+1. **0–20s · Read the customer view.** Open [the live app](https://queuewise-xi.vercel.app/) and look at the **Sample queue**. It shows which token is being served, your token, the number of people ahead, and your estimated wait.
+2. **20–40s · Find the customer entry point.** Select **Find a queue** to see where customers join an available service session and track their tokens. The public preview may have no active sessions.
+3. **40–60s · Find the staff side.** Select **Business workspace** to reach the sign-in screen. For a look at the workflow without signing in, open the [recorded demo](https://drive.google.com/drive/folders/1eIcJpSozTgCMrQA-A-sks5p-YOIy99k4?usp=drive_link). Staff use one queue to check in online bookings and walk-ins and call the next token.
+
+**What I built.** I built the customer tracking view and staff queue view. Supabase Realtime keeps both views current as staff check people in and advance the queue.
+
+**Technical decision.** I used a PostgreSQL row lock on each service session when allocating a token. That lets the database update the session’s counter one request at a time, so simultaneous online bookings and walk-ins cannot receive the same number.
 
 ## Problem Statement
 
