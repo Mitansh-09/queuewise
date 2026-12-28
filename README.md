@@ -109,6 +109,8 @@ Register and sign in, open the business workspace, and create a business with it
 
 ## Test duplicate token allocation
 
+[Passing GitHub Actions run](https://github.com/Mitansh-09/queuewise/actions/runs/52331222107) · [Current CI status](https://github.com/Mitansh-09/queuewise/actions/workflows/tests.yml)
+
 Run this against a disposable local Supabase database with the migrations applied. The test requires Node.js and `psql` on your PATH. It defaults to the standard local Supabase database URL. Set `QUEUEWISE_TEST_DATABASE_URL` if your local database uses a different port or credentials.
 
 ```sh
