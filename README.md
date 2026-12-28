@@ -12,6 +12,18 @@ QueueWise is an appointment and walk-in queue manager for local service business
 
 **Technical decision.** I used a PostgreSQL row lock on each service session when allocating a token. That lets the database update the session’s counter one request at a time, so simultaneous online bookings and walk-ins cannot receive the same number.
 
+[Concurrent token allocation test](tests/token-allocation.test.mjs)
+
+### Same queue, two views
+
+**Customer joins.** After booking the Interview session, the customer sees token **1** marked **Waiting**.
+
+![Customer portal showing token 1 waiting in the Interview queue](docs/screenshots/customer-token.jpg)
+
+**Staff checks in the same token.** In the Interview queue, staff mark token **1** as **Arrived**. It is ready to be called next.
+
+![Staff workspace showing token 1 marked Arrived in the same Interview queue](docs/screenshots/staff-check-in.jpg)
+
 ## Problem Statement
 
 Small service teams often handle appointments and walk-ins at the same time. Customers may not know how long they will wait, and staff can end up coordinating the line manually. QueueWise gives both sides a shared view of the queue and clear actions for moving it forward.
@@ -94,6 +106,16 @@ Open [http://localhost:3000](http://localhost:3000).
 ### 5. Create your first business
 
 Register and sign in, open the business workspace, and create a business with its name, type, and address. The creator becomes its first administrator. Add team accounts, publish service listings, then create service sessions with dates, hours, capacity, service-time estimates, and optional prices.
+
+## Test duplicate token allocation
+
+Run this against a disposable local Supabase database with the migrations applied. The test requires Node.js and `psql` on your PATH. It defaults to the standard local Supabase database URL. Set `QUEUEWISE_TEST_DATABASE_URL` if your local database uses a different port or credentials.
+
+```sh
+node --test tests/token-allocation.test.mjs
+```
+
+The test keeps the online booking transaction open until the walk-in is waiting on its lock. It then checks that both bookings complete with different tokens in the same session and that the counter reaches 2.
 
 ## Environment Variables
 
