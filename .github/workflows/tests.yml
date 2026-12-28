@@ -1,0 +1,62 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  token-allocation:
+    name: Concurrent token allocation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: queuewise-ci
+          POSTGRES_DB: queuewise_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d queuewise_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      QUEUEWISE_TEST_DATABASE_URL: postgresql://postgres:queuewise-ci@127.0.0.1:${{ job.services.postgres.ports[5432] }}/queuewise_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Apply migrations to the temporary database
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+          psql --no-psqlrc --set=ON_ERROR_STOP=1 "$QUEUEWISE_TEST_DATABASE_URL" <<'SQL'
+          CREATE ROLE anon;
+          CREATE ROLE authenticated;
+          CREATE SCHEMA auth;
+          CREATE TABLE auth.users (id uuid PRIMARY KEY, raw_user_meta_data jsonb);
+          CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
+            SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+          $$;
+          GRANT USAGE ON SCHEMA auth TO anon, authenticated;
+          CREATE PUBLICATION supabase_realtime;
+          SQL
+
+          for migration in supabase/migrations/*.sql; do
+            psql --no-psqlrc --set=ON_ERROR_STOP=1 "$QUEUEWISE_TEST_DATABASE_URL" --file "$migration"
+          done
+      - name: Test simultaneous online and walk-in bookings
+        run: node --test tests/token-allocation.test.mjs
